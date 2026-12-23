@@ -7,8 +7,9 @@ library(lubridate)
 library(tidyr)
 
 base_url <- "https://api-mlastatistics.mla.com.au"
-date_to <- Sys.Date()
-date_from <- date_to %m-% months(12)
+date_to <- Sys.Date() - 7
+# date_from <- date_to %m-% months(12)
+date_from <- date_to - 7
 
 get_json <- function(path, query = list()) {
   req <- request(base_url) |>
@@ -107,31 +108,40 @@ report_1_data <- fetch_mla_paginated(
 glimpse(report_1_data)
 
 # Report 2
-report_2_getdata <- function(year = as.integer(format(Sys.Date(), "%Y")),
-                             state_ids = c("NSW", "SA", "VIC", "QLD", "WA", "TAS"),
-                             categories = NULL) {
-  grid <- if (is.null(categories)) {
-    tibble(stateID = state_ids, category = NA_character_)
-  } else {
-    tidyr::expand_grid(stateID = state_ids, category = categories)
+if (0) {
+  report_2_getdata <- function(year = as.integer(format(date_to, "%Y")),
+                               state_ids = c("NSW", "SA", "VIC", "QLD", "WA", "TAS"),
+                               categories = NULL) {
+    grid <- if (is.null(categories)) {
+      tibble(stateID = state_ids, category = NA_character_)
+    } else {
+      tidyr::expand_grid(stateID = state_ids, category = categories)
+    }
+
+    purrr::pmap_dfr(grid, \(stateID, category) {
+      q <- list(year = as.integer(year), stateID = stateID)
+      if (!is.na(category)) q$category <- category
+
+      fetch_mla_paginated("report/2", base_query = q)
+    })
   }
 
-  purrr::pmap_dfr(grid, \(stateID, category) {
-    q <- list(year = as.integer(year), stateID = stateID)
-    if (!is.na(category)) q$category <- category
-
-    fetch_mla_paginated("report/2", base_query = q)
-  })
+  # Usage:
+  report_2_data <- report_2_getdata(year = as.integer(format(date_to, "%Y")))
+  # Example for a specific year/state/category:
+  # report_2_data <- report_2_getdata(year = 2025, state_ids = "NSW", categories = "Cattle")
 }
+# funny this works fine fetch_mla_paginated("report/2", base_query = list(year=2019))
+# so appears only year is required so API documentation appears wrong
+# so just keep it simple
 
-# Usage:
-report_2_data <- report_2_getdata()
-# Example for a specific year/state/category:
-# report_2_data <- report_2_getdata(year = 2025, state_ids = "NSW", categories = "Cattle")
+report_2_data <- fetch_mla_paginated("report/2",
+  base_query = list(year = as.integer(format(date_to, "%Y")))
+)
 
 # Report 3
 
-report_3_getdata <- function(from_date = Sys.Date() %m-% months(12),
+report_3_getdata <- function(from_date = Sys.Date() - 30,
                              to_date = Sys.Date(),
                              categories = NULL) {
   base_q <- list(
@@ -149,7 +159,7 @@ report_3_getdata <- function(from_date = Sys.Date() %m-% months(12),
 }
 
 # Usage (all categories, past 12 months):
-report_3_data <- report_3_getdata()
+report_3_data <- report_3_getdata(from_date = date_from, to_date = date_to)
 
 # Or filter to specific categories:
 # report_3_data <- report_3_getdata(
@@ -161,7 +171,7 @@ report_3_data <- report_3_getdata()
 
 # Report 4
 
-report_4_getdata <- function(from_date = Sys.Date() %m-% months(12),
+report_4_getdata <- function(from_date = Sys.Date() - 30,
                              to_date = Sys.Date(),
                              saleyard_ids = NULL,
                              categories = c("Cattle", "Lamb", "Sheep"),
@@ -186,7 +196,7 @@ report_4_getdata <- function(from_date = Sys.Date() %m-% months(12),
     tidyr::expand_grid(saleyard_id = saleyard_ids, category = categories)
   }
 
-  purrr::pmap_dfr(grid, \(saleyard_id, category) {
+  outdf <- purrr::pmap_dfr(grid, \(saleyard_id, category) {
     q <- c(base_dates, list(category = category))
     if (!is.na(saleyard_id)) q$saleyardID <- saleyard_id
 
@@ -224,10 +234,12 @@ report_4_getdata <- function(from_date = Sys.Date() %m-% months(12),
       .before = 1
     )
   })
+
+  outdf %>%
+    select(-query_saleyard_id, -query_category)
 }
 
-# Usage (all saleyards, 3 categories, past 12 months):
-report_4_data <- report_4_getdata()
+report_4_data <- report_4_getdata(from_date = date_from, to_date = date_to)
 
 # Or scope to specific saleyards from saleyards_tbl:
 # report_4_data <- report_4_getdata(
@@ -236,13 +248,25 @@ report_4_data <- report_4_getdata()
 # )
 
 
-# Report 5: All 19 indicators (paginated) -> filtered to last 12 months
-report_5_data <- map_dfr(indicators_tbl$indicator_id, \(id) {
-  message("Fetching report/5 indicatorID=", id)
-  fetch_mla_paginated("report/5", base_query = list(indicatorID = id)) |>
-    mutate(query_indicator_id = id, .before = 1) |>
-    filter_12m("calendar_date")
-})
+# Report 5: All 19 indicators (paginated)
+f_report_5_data <- function(indy_id = indicators_tbl$indicator_id,
+                            date_from = date_from, date_to = date_to) {
+  outdf <- map_dfr(indy_id, \(id) {
+    message("Fetching report/5 indicatorID=", id)
+    fetch_mla_paginated("report/5", base_query = list(
+      indicatorID = id,
+      fromDate = format(date_from, "%Y-%m-%d"),
+      toDate = format(date_to, "%Y-%m-%d")
+    )) |>
+      mutate(query_indicator_id = id, .before = 1) |>
+      filter_12m("calendar_date")
+  })
+
+  outdf %>%
+    select(-query_indicator_id)
+}
+
+report_5_data <- f_report_5_data(date_from = date_from, date_to = date_to)
 
 # Report 6
 
@@ -319,14 +343,22 @@ ids <- ids[!is.na(ids) & nzchar(trimws(ids))]
 
 id_batches <- split(ids, ceiling(seq_along(ids) / 5))
 
-report_6_all <- purrr::map_dfr(id_batches, \(batch) {
-  report_6_getdata(
-    indicator_ids = batch,
-    from_date = "2026-01-01",
-    to_date = "2026-03-31",
-    sleep_sec = 0.5
-  )
-})
+f_report_6_all <- function(id_batches = id_batches, date_from, date_to) {
+  outdf <- purrr::map_dfr(id_batches, \(batch) {
+    print(glue::glue("batch = {batch}"))
+    report_6_getdata(
+      indicator_ids = batch,
+      from_date = date_from,
+      to_date = date_to,
+      sleep_sec = 0.5
+    )
+  })
+
+  outdf %>%
+    select(-query_indicator_id, -query_saleyard_id)
+}
+
+report_6_data <- f_report_6_all(id_batches = id_batches, date_from = date_from, date_to = date_to)
 
 # Report 7
 
@@ -381,7 +413,7 @@ report_7_getdata <- function(country_ids = c("AUS", "USA"),
 }
 
 # Usage (both AUS and USA, API default date range):
-report_7_data <- report_7_getdata()
+report_7_data <- report_7_getdata(from_date = date_from, to_date = date_to)
 
 # Or scope to a specific window / country:
 # report_7_data <- report_7_getdata(
@@ -425,15 +457,7 @@ report_8_getdata <- function(from_date = NULL,
   out
 }
 
-# Usage (API default date range: prior year start date to today):
-report_8_data <- report_8_getdata()
-
-# Or scope to a specific window:
-# report_8_data <- report_8_getdata(
-#   from_date = "2026-01-01",
-#   to_date = "2026-03-31"
-# )
-
+report_8_data <- report_8_getdata(from_date = date_from, to_date = date_to)
 
 # Report 9
 
@@ -470,15 +494,7 @@ report_9_getdata <- function(from_date = NULL,
   out
 }
 
-# Usage (API default date range: prior year start date to today):
-report_9_data <- report_9_getdata()
-
-# Or scope to a specific window:
-# report_9_data <- report_9_getdata(
-#   from_date = "2026-01-01",
-#   to_date = "2026-03-31"
-# )
-
+report_9_data <- report_9_getdata(from_date = date_from, to_date = date_to)
 
 # Report 10
 
@@ -500,7 +516,7 @@ report_10_getdata <- function(state_ids = c("NSW", "SA", "VIC", "QLD", "WA", "TA
 
   grid <- tidyr::expand_grid(state_id = state_ids, species = species)
 
-  purrr::pmap_dfr(grid, \(state_id, species) {
+  outdf <- purrr::pmap_dfr(grid, \(state_id, species) {
     q <- c(base_dates, list(stateID = state_id, species = species))
 
     attempt <- 0L
@@ -537,15 +553,13 @@ report_10_getdata <- function(state_ids = c("NSW", "SA", "VIC", "QLD", "WA", "TA
       .before = 1
     )
   })
+
+  outdf %>%
+    select(-query_state_id, -query_species)
 }
 
-# Usage (all 6 states x 5 species, API default date range):
-report_10_data <- report_10_getdata()
-
-# Or scope to a single state and date window:
-# report_10_data <- report_10_getdata(
-#   state_ids = "NSW",
-#   species = c("Cattle", "Lambs"),
-#   from_date = "2026-01-01",
-#   to_date = "2026-03-31"
-# )
+# must provide date range 7 days before today!!! else this message
+# {
+# "Message": "Please provide date range 7 days before today!"
+# }
+report_10_data <- report_10_getdata(from_date = date_from, to_date = date_to)
