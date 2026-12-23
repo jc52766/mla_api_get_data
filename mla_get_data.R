@@ -108,36 +108,18 @@ report_1_data <- fetch_mla_paginated(
 glimpse(report_1_data)
 
 # Report 2
-if (0) {
-  report_2_getdata <- function(year = as.integer(format(date_to, "%Y")),
-                               state_ids = c("NSW", "SA", "VIC", "QLD", "WA", "TAS"),
-                               categories = NULL) {
-    grid <- if (is.null(categories)) {
-      tibble(stateID = state_ids, category = NA_character_)
-    } else {
-      tidyr::expand_grid(stateID = state_ids, category = categories)
-    }
 
-    purrr::pmap_dfr(grid, \(stateID, category) {
-      q <- list(year = as.integer(year), stateID = stateID)
-      if (!is.na(category)) q$category <- category
-
-      fetch_mla_paginated("report/2", base_query = q)
-    })
-  }
-
-  # Usage:
-  report_2_data <- report_2_getdata(year = as.integer(format(date_to, "%Y")))
-  # Example for a specific year/state/category:
-  # report_2_data <- report_2_getdata(year = 2025, state_ids = "NSW", categories = "Cattle")
-}
 # funny this works fine fetch_mla_paginated("report/2", base_query = list(year=2019))
 # so appears only year is required so API documentation appears wrong
 # so just keep it simple
 
-report_2_data <- fetch_mla_paginated("report/2",
-  base_query = list(year = as.integer(format(date_to, "%Y")))
-)
+report_2_getdata <- function(year = as.integer(format(date_to, "%Y"))) {
+  fetch_mla_paginated("report/2",
+    base_query = list(year = year)
+  )
+}
+
+report_2_data <- report_2_getdata(year = as.integer(format(date_to, "%Y")))
 
 # Report 3
 
