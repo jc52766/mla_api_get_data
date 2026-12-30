@@ -106,7 +106,8 @@ f_df_cleanup <- function(df) {
     mutate_at(vars(one_of("indicator_date")), as.Date) %>%
     mutate_at(vars(one_of("head_count")), as.integer) %>%
     mutate_at(vars(one_of("slaughter_count")), as.integer) %>%
-    mutate_at(vars(one_of("indicator_id")), as.character)
+    mutate_at(vars(one_of("indicator_id")), as.character) %>%
+    mutate(datetime_utc = now("UTC")) # may as well take on an approximate extract time
 }
 
 # Report 1
