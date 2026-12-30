@@ -103,8 +103,10 @@ f_df_cleanup <- function(df) {
     mutate_at(vars(one_of("indicator_value")), as.numeric) %>%
     mutate_at(vars(one_of("calendar_date")), as.Date) %>%
     mutate_at(vars(one_of("result_date")), as.Date) %>%
+    mutate_at(vars(one_of("indicator_date")), as.Date) %>%
     mutate_at(vars(one_of("head_count")), as.integer) %>%
-    mutate_at(vars(one_of("slaughter_count")), as.integer)
+    mutate_at(vars(one_of("slaughter_count")), as.integer) %>%
+    mutate_at(vars(one_of("indicator_id")), as.character)
 }
 
 # Report 1
@@ -579,6 +581,16 @@ df_all <- bind_rows(list(
   report_7_data, report_8_data, report_9_data,
   report_10_data
 ))
+
+# 2 date columns: calendar_date, result_date, indicator_date
+# 2 of the 3 have NA's each row
+# so just use 1 date column
+df_all <- df_all %>%
+  mutate(final_date = ifelse(!is.na(result_date), result_date,
+    ifelse(!is.na(calendar_date), calendar_date,
+      indicator_date
+    )
+  ) %>% as.Date())
 
 # reorder columns based on data type
 df_all_reordered <- df_all %>%
