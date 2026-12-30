@@ -654,7 +654,7 @@ df_all_reordered <- df_all %>%
 if (1) {
   library(arrow)
   write_parquet(df_all_reordered,
-    glue::glue("./output/data_{format(date_from,'%Y%M%d')}_{format(date_to,'%Y%M%d')}_{format(now(),'%Y%M%d%H%M%S')}.parquet"),
+    glue::glue("./output/data_{format(date_from,'%Y%M%d')}_{format(date_to,'%Y%M%d')}_{format(now('UTC'),'%Y%M%d%H%M%S')}.parquet"),
     compression = "zstd"
   )
 }
