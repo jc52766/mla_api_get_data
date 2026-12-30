@@ -117,7 +117,11 @@ report_1_data <- fetch_mla_paginated(
     toDate   = format(date_to, "%Y-%m-%d")
   )
 ) %>%
-  f_df_cleanup()
+  f_df_cleanup() %>%
+  mutate(
+    report_number = 1,
+    report_description = "Australian Red Meat Exports."
+  )
 
 glimpse(report_1_data)
 
@@ -130,7 +134,11 @@ glimpse(report_1_data)
 report_2_getdata <- function(year = as.integer(format(date_to, "%Y"))) {
   fetch_mla_paginated("report/2",
     base_query = list(year = year)
-  )
+  ) %>%
+    mutate(
+      report_number = 2,
+      report_description = "Australian Herd and Flock Figures."
+    )
 }
 
 report_2_data <- report_2_getdata(year = as.integer(format(date_to, "%Y"))) %>%
@@ -147,12 +155,22 @@ report_3_getdata <- function(from_date = Sys.Date() - 30,
   )
 
   if (is.null(categories)) {
-    return(fetch_mla_paginated("report/3", base_query = base_q))
+    return(fetch_mla_paginated("report/3", base_query = base_q)) %>%
+      mutate(
+        report_number = 3,
+        report_description = "Australian Slaughter and Production."
+      )
   }
 
-  purrr::map_dfr(categories, \(cat) {
+  dfout <- purrr::map_dfr(categories, \(cat) {
     fetch_mla_paginated("report/3", base_query = c(base_q, list(category = cat)))
   })
+
+  dfout %>%
+    mutate(
+      report_number = 3,
+      report_description = "Australian Slaughter and Production."
+    )
 }
 
 # Usage (all categories, past 12 months):
@@ -234,7 +252,11 @@ report_4_getdata <- function(from_date = Sys.Date() - 30,
   })
 
   outdf %>%
-    select(-query_saleyard_id, -query_category)
+    select(-query_saleyard_id, -query_category) %>%
+    mutate(
+      report_number = 4,
+      report_description = "Australian Saleyard Yardings."
+    )
 }
 
 report_4_data <- report_4_getdata(from_date = date_from, to_date = date_to) %>%
@@ -262,7 +284,11 @@ f_report_5_data <- function(indy_id = indicators_tbl$indicator_id,
   })
 
   outdf %>%
-    select(-query_indicator_id)
+    select(-query_indicator_id) %>%
+    mutate(
+      report_number = 5,
+      report_description = "Australian Livestock Indicators (By Indicator)."
+    )
 }
 
 report_5_data <- f_report_5_data(date_from = date_from, date_to = date_to) %>%
@@ -325,7 +351,11 @@ report_6_getdata <- function(indicator_ids,
       query_indicator_id = indicator_id,
       query_saleyard_id = saleyard_id,
       .before = 1
-    )
+    ) %>%
+      mutate(
+        report_number = 6,
+        report_description = "Australian Livestock Indicators (By Saleyard)."
+      )
   })
 }
 
@@ -412,7 +442,11 @@ report_7_getdata <- function(country_ids = c("AUS", "USA"),
     )
 
     outdf %>%
-      select(-query_country_id)
+      select(-query_country_id) %>%
+      mutate(
+        report_number = 7,
+        report_description = "Global Cattle Prices."
+      )
   })
 }
 
@@ -459,7 +493,11 @@ report_8_getdata <- function(from_date = NULL,
     Sys.sleep(sleep_sec * attempt * 2)
   }
 
-  out
+  out %>%
+    mutate(
+      report_number = 8,
+      report_description = "US Domestic Cattle Prices."
+    )
 }
 
 report_8_data <- report_8_getdata(from_date = date_from, to_date = date_to) %>%
@@ -497,7 +535,11 @@ report_9_getdata <- function(from_date = NULL,
     Sys.sleep(sleep_sec * attempt * 2)
   }
 
-  out
+  out %>%
+    mutate(
+      report_number = 9,
+      report_description = "US Imported Meat Prices."
+    )
 }
 
 report_9_data <- report_9_getdata(from_date = date_from, to_date = date_to) %>%
@@ -562,7 +604,11 @@ report_10_getdata <- function(state_ids = c("NSW", "SA", "VIC", "QLD", "WA", "TA
   })
 
   outdf %>%
-    select(-query_state_id, -query_species)
+    select(-query_state_id, -query_species) %>%
+    mutate(
+      report_number = 10,
+      report_description = "Australian National Livestock Reporting Service (NLRS) Slaughter."
+    )
 }
 
 # must provide date range 7 days before today!!! else this message
