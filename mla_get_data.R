@@ -9,7 +9,7 @@ library(tidyr)
 base_url <- "https://api-mlastatistics.mla.com.au"
 date_to <- Sys.Date() - 7
 # date_from <- date_to %m-% months(12)
-date_from <- date_to - 7
+date_from <- date_to - 28 + 1
 
 get_json <- function(path, query = list()) {
   req <- request(base_url) |>
@@ -96,6 +96,17 @@ fetch_mla_paginated <- function(path, base_query = list(), page_size = 100L, sle
   bind_rows(c(list(first_p$data), rest_tbls))
 }
 
+f_df_cleanup <- function(df) {
+  # E.g. indicator_value mainly coming through as character so if col exists convert to numeric
+  # other column types here are explicit just to avoid potential future issues
+  df %>%
+    mutate_at(vars(one_of("indicator_value")), as.numeric) %>%
+    mutate_at(vars(one_of("calendar_date")), as.Date) %>%
+    mutate_at(vars(one_of("result_date")), as.Date) %>%
+    mutate_at(vars(one_of("head_count")), as.integer) %>%
+    mutate_at(vars(one_of("slaughter_count")), as.integer)
+}
+
 # Report 1
 report_1_data <- fetch_mla_paginated(
   path = "report/1",
@@ -103,7 +114,8 @@ report_1_data <- fetch_mla_paginated(
     fromDate = format(date_from, "%Y-%m-%d"),
     toDate   = format(date_to, "%Y-%m-%d")
   )
-)
+) %>%
+  f_df_cleanup()
 
 glimpse(report_1_data)
 
@@ -119,7 +131,8 @@ report_2_getdata <- function(year = as.integer(format(date_to, "%Y"))) {
   )
 }
 
-report_2_data <- report_2_getdata(year = as.integer(format(date_to, "%Y")))
+report_2_data <- report_2_getdata(year = as.integer(format(date_to, "%Y"))) %>%
+  f_df_cleanup()
 
 # Report 3
 
@@ -141,7 +154,8 @@ report_3_getdata <- function(from_date = Sys.Date() - 30,
 }
 
 # Usage (all categories, past 12 months):
-report_3_data <- report_3_getdata(from_date = date_from, to_date = date_to)
+report_3_data <- report_3_getdata(from_date = date_from, to_date = date_to) %>%
+  f_df_cleanup()
 
 # Or filter to specific categories:
 # report_3_data <- report_3_getdata(
@@ -221,7 +235,8 @@ report_4_getdata <- function(from_date = Sys.Date() - 30,
     select(-query_saleyard_id, -query_category)
 }
 
-report_4_data <- report_4_getdata(from_date = date_from, to_date = date_to)
+report_4_data <- report_4_getdata(from_date = date_from, to_date = date_to) %>%
+  f_df_cleanup()
 
 # Or scope to specific saleyards from saleyards_tbl:
 # report_4_data <- report_4_getdata(
@@ -248,7 +263,8 @@ f_report_5_data <- function(indy_id = indicators_tbl$indicator_id,
     select(-query_indicator_id)
 }
 
-report_5_data <- f_report_5_data(date_from = date_from, date_to = date_to)
+report_5_data <- f_report_5_data(date_from = date_from, date_to = date_to) %>%
+  f_df_cleanup()
 
 # Report 6
 
@@ -340,7 +356,8 @@ f_report_6_all <- function(id_batches = id_batches, date_from, date_to) {
     select(-query_indicator_id, -query_saleyard_id)
 }
 
-report_6_data <- f_report_6_all(id_batches = id_batches, date_from = date_from, date_to = date_to)
+report_6_data <- f_report_6_all(id_batches = id_batches, date_from = date_from, date_to = date_to) %>%
+  f_df_cleanup()
 
 # Report 7
 
@@ -386,16 +403,20 @@ report_7_getdata <- function(country_ids = c("AUS", "USA"),
     if (nrow(out) == 0) {
       return(tibble::tibble())
     }
-    dplyr::mutate(
+    outdf <- dplyr::mutate(
       out,
       query_country_id = country_id,
       .before = 1
     )
+
+    outdf %>%
+      select(-query_country_id)
   })
 }
 
 # Usage (both AUS and USA, API default date range):
-report_7_data <- report_7_getdata(from_date = date_from, to_date = date_to)
+report_7_data <- report_7_getdata(from_date = date_from, to_date = date_to) %>%
+  f_df_cleanup()
 
 # Or scope to a specific window / country:
 # report_7_data <- report_7_getdata(
@@ -439,7 +460,8 @@ report_8_getdata <- function(from_date = NULL,
   out
 }
 
-report_8_data <- report_8_getdata(from_date = date_from, to_date = date_to)
+report_8_data <- report_8_getdata(from_date = date_from, to_date = date_to) %>%
+  f_df_cleanup()
 
 # Report 9
 
@@ -476,7 +498,8 @@ report_9_getdata <- function(from_date = NULL,
   out
 }
 
-report_9_data <- report_9_getdata(from_date = date_from, to_date = date_to)
+report_9_data <- report_9_getdata(from_date = date_from, to_date = date_to) %>%
+  f_df_cleanup()
 
 # Report 10
 
@@ -544,4 +567,26 @@ report_10_getdata <- function(state_ids = c("NSW", "SA", "VIC", "QLD", "WA", "TA
 # {
 # "Message": "Please provide date range 7 days before today!"
 # }
-report_10_data <- report_10_getdata(from_date = date_from, to_date = date_to)
+report_10_data <- report_10_getdata(from_date = date_from, to_date = date_to) %>%
+  f_df_cleanup()
+
+
+# combine all into single DF
+# stack all into just 1 big dataframe
+df_all <- bind_rows(list(
+  report_1_data, report_2_data, report_3_data,
+  report_4_data, report_5_data, report_6_data,
+  report_7_data, report_8_data, report_9_data,
+  report_10_data
+))
+
+# reorder columns based on data type
+df_all_reordered <- df_all %>%
+  select(all_of(sort(names(.)))) %>%
+  select(
+    where(\(x) inherits(x, c("Date", "POSIXt"))),
+    where(is.character),
+    where(is.integer),
+    where(is.numeric),
+    everything()
+  )
