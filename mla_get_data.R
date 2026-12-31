@@ -9,7 +9,7 @@ library(tidyr)
 base_url <- "https://api-mlastatistics.mla.com.au"
 
 # date_from 1st date of a month date_to is just last day of that month
-date_from <- lubridate::make_date(2025, 1, 1)
+date_from <- lubridate::make_date(2025, 5, 1)
 date_to <- lubridate::rollforward(date_from)
 
 get_json <- function(path, query = list()) {
@@ -658,4 +658,10 @@ if (1) {
     glue::glue("./output/data_{format(date_from,'%Y%m%d')}_{format(date_to,'%Y%m%d')}_{format(now('UTC'),'%Y%m%d%H%M%S')}.parquet"),
     compression = "zstd"
   )
+}
+
+# then to collect all parquets files into one big single DF:
+if (0) {
+  df <- open_dataset("output/") |>
+    collect()
 }

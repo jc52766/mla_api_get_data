@@ -4,3 +4,4 @@
 .Ruserdata
 output/*.parquet
 output/**/*.parquet
+.DS_Store
