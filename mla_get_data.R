@@ -7,9 +7,10 @@ library(lubridate)
 library(tidyr)
 
 base_url <- "https://api-mlastatistics.mla.com.au"
-date_to <- Sys.Date() - 7
-# date_from <- date_to %m-% months(12)
-date_from <- date_to - 28 + 1
+
+# date_from 1st date of a month date_to is just last day of that month
+date_from <- lubridate::make_date(2025, 1, 1)
+date_to <- lubridate::rollforward(date_from)
 
 get_json <- function(path, query = list()) {
   req <- request(base_url) |>
